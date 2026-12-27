@@ -86,7 +86,7 @@ main{height:100%;display:grid;grid-template:minmax(0,47%) minmax(0,1fr)/minmax(0
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:12px;z-index:5;width:max-content;max-width:calc(100% - 32px)}
 #toast button{background:transparent;color:inherit;text-decoration:underline}
 dialog{border:0;border-radius:20px;padding:16px;background:var(--bg);color:var(--ink);width:min(420px,calc(100% - 32px));max-height:calc(100% - 24px)}dialog::backdrop{background:#04161bcc}
-dialog img{display:block;max-width:100%;max-height:44vh;margin:0 auto 10px;border-radius:12px}dialog p{margin:0 0 8px;font-size:15px}dialog .chips{margin:0 0 10px}#per{width:100%;min-height:44px;font:inherit;border:1.5px solid var(--line);border-radius:12px;background:var(--field);color:inherit;padding:0 10px;margin-bottom:12px}#save:disabled{opacity:.45}#make{width:100%;margin-bottom:12px;border:1.5px solid var(--line)}
+dialog img{display:block;max-width:100%;max-height:44vh;margin:0 auto 10px;border-radius:12px}dialog p{margin:0 0 8px;font-size:15px}dialog .chips{margin:0 0 10px}#per,#rsel,.pick select{width:100%;min-height:44px;font:inherit;border:1.5px solid var(--line);border-radius:12px;background:var(--field);color:inherit;padding:0 10px;margin-bottom:12px}.pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pick label{grid-column:1/-1;font-size:14px;font-weight:600;margin-bottom:-4px}#save:disabled{opacity:.45}#make{width:100%;margin-bottom:12px;border:1.5px solid var(--line)}
 </style>
 <section id="panel" aria-label="Your travels">
   <div id="sel" hidden></div>
@@ -105,7 +105,7 @@ dialog img{display:block;max-width:100%;max-height:44vh;margin:0 auto 10px;borde
 </section>
 </main>
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
-<dialog id="post" aria-label="Make images"><img alt="" hidden><p id="posth">Drawing your picture…</p><div class="chips" id="kinds" role="group" aria-label="Design"></div><div class="chips" id="sizes" role="group" aria-label="Shape"></div><select id="per" aria-label="Period"></select><input id="nm" maxlength="40" autocomplete="off" placeholder="Name to show on images" aria-label="Name to show on images" style="margin-bottom:12px"><div class="two"><button id="save" class="main">Save picture</button><button id="shut">Close</button></div></dialog>
+<dialog id="post" aria-label="Make images"><img alt="" hidden><p id="posth">Drawing your picture…</p><div class="chips" id="kinds" role="group" aria-label="Design"></div><div class="chips" id="sizes" role="group" aria-label="Shape"></div><select id="per" aria-label="Period"></select><div class="pick" id="pick"></div><input id="nm" maxlength="40" autocomplete="off" placeholder="Name to show on images" aria-label="Name to show on images" style="margin-bottom:12px"><div class="two"><button id="save" class="main">Save picture</button><button id="shut">Close</button></div></dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script type="module">
@@ -135,22 +135,44 @@ const flag=cc=>String.fromCodePoint(...[...cc].map(x=>127397+x.charCodeAt(0)));
 const slug=s=>fold(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'x'+[...s].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7).toString(36);
 const P={};
 for(const [cc,l] of Object.entries(CITIES)) for(const r of l.split(';')){const [n,la,lo]=r.split(',');const k='p-'+cc+'-'+slug(n);P[k]={k,t:'p',cc,n,lat:+la,lon:+lo}}
-// Countries whose states are tracked. The last entry of each (after |) is the capital territory, counted apart from the states.
+// Three countries have built-in state lists. The last entry of each (after |) is the capital territory, counted apart from the states.
 const REG={
  US:{w:'U.S. states',f:'usaHigh',l:'AL:Alabama,AK:Alaska,AZ:Arizona,AR:Arkansas,CA:California,CO:Colorado,CT:Connecticut,DE:Delaware,FL:Florida,GA:Georgia,HI:Hawaii,ID:Idaho,IL:Illinois,IN:Indiana,IA:Iowa,KS:Kansas,KY:Kentucky,LA:Louisiana,ME:Maine,MD:Maryland,MA:Massachusetts,MI:Michigan,MN:Minnesota,MS:Mississippi,MO:Missouri,MT:Montana,NE:Nebraska,NV:Nevada,NH:New Hampshire,NJ:New Jersey,NM:New Mexico,NY:New York,NC:North Carolina,ND:North Dakota,OH:Ohio,OK:Oklahoma,OR:Oregon,PA:Pennsylvania,RI:Rhode Island,SC:South Carolina,SD:South Dakota,TN:Tennessee,TX:Texas,UT:Utah,VT:Vermont,VA:Virginia,WA:Washington,WV:West Virginia,WI:Wisconsin,WY:Wyoming|DC:Washington DC'},
  NG:{w:'Nigerian states',f:'nigeriaHigh',l:'AB:Abia,AD:Adamawa,AK:Akwa Ibom,AN:Anambra,BA:Bauchi,BY:Bayelsa,BE:Benue,BO:Borno,CR:Cross River,DE:Delta,EB:Ebonyi,ED:Edo,EK:Ekiti,EN:Enugu,GO:Gombe,IM:Imo,JI:Jigawa,KD:Kaduna,KN:Kano,KT:Katsina,KE:Kebbi,KO:Kogi,KW:Kwara,LA:Lagos,NA:Nasarawa,NI:Niger,OG:Ogun,ON:Ondo,OS:Osun,OY:Oyo,PL:Plateau,RI:Rivers,SO:Sokoto,TA:Taraba,YO:Yobe,ZA:Zamfara|FC:Abuja (FCT)'},
  BR:{w:'Brazilian states',f:'brazilHigh',l:'AC:Acre,AL:Alagoas,AP:Amapá,AM:Amazonas,BA:Bahia,CE:Ceará,ES:Espírito Santo,GO:Goiás,MA:Maranhão,MT:Mato Grosso,MS:Mato Grosso do Sul,MG:Minas Gerais,PA:Pará,PB:Paraíba,PR:Paraná,PE:Pernambuco,PI:Piauí,RJ:Rio de Janeiro,RN:Rio Grande do Norte,RS:Rio Grande do Sul,RO:Rondônia,RR:Roraima,SC:Santa Catarina,SP:São Paulo,SE:Sergipe,TO:Tocantins|DF:Distrito Federal'}};
 const RG={};
-for(const [cc,g] of Object.entries(REG)){const [a,b]=g.l.split('|');g.ids=[];for(const [l,x] of [[a,0],[b,1]])for(const e of l.split(',')){const [i,n]=e.split(':'),id=cc+'-'+i;RG[id]={id,cc,n,x};g.ids.push(id)}g.n=g.ids.length-1}
+// Everywhere else, the list of regions comes from the map file itself, the first time that country is opened.
+const MAPS='AD:andorra,AE:uae,AF:afghanistan,AG:antiguaBarbuda,AL:albania,AM:armenia,AO:angola,AR:argentina,AS:americanSamoa,AT:austria,AU:australia,AW:aruba,AZ:azerbaijan,BA:bosniaHerzegovina,BB:barbados,BD:bangladesh,BE:belgium,BF:burkinaFaso,BG:bulgaria,BH:bahrain,BI:burundi,BJ:benin,BM:bermuda,BN:bruneiDarussalam,BO:bolivia,BQ:bonaireSintEustatiusSaba,BS:bahamas,BT:bhutan,BW:botswana,BY:belarus,BZ:belize,CA:canada,CD:congoDR,CF:centralAfricanRepublic,CG:congo,CH:switzerland,CI:cotedIvoire,CL:chile,CM:cameroon,CN:china,CO:colombia,CR:costaRica,CU:cuba,CV:capeVerde,CW:curacao,CY:cyprus,CZ:czechia,DE:germany,DJ:djibouti,DK:denmark,DM:dominica,DO:dominicanRepublic,DZ:algeria,EC:ecuador,EE:estonia,EG:egypt,ER:eritrea,ES:spain,ET:ethiopia,FI:finland,FK:falklandIslands,FO:faroeIslands,FR:france,GA:gabon,GB:ukCountries,GD:grenada,GE:georgia,GF:frenchGuiana,GH:ghana,GL:greenland,GM:gambia,GN:guinea,GP:guadeloupe,GQ:equatorialGuinea,GR:greece,GT:guatemala,GU:guam,GW:guineaBissau,GY:guyana,HK:hongKong,HN:honduras,HR:croatia,HT:haiti,HU:hungary,ID:indonesia,IE:ireland,IL:israel,IN:india,IQ:iraq,IR:iran,IS:iceland,IT:italy,JM:jamaica,JO:jordan,JP:japan,KE:kenya,KG:kyrgyzstan,KH:cambodia,KM:comoros,KN:stKittsNevis,KP:northKorea,KR:southKorea,KW:kuwait,KY:caymanIslands,KZ:kazakhstan,LA:laos,LB:lebanon,LC:saintLucia,LI:liechtenstein,LK:sriLanka,LR:liberia,LS:lesotho,LT:lithuania,LU:luxembourg,LV:latvia,LY:libya,MA:morocco,MD:moldova,ME:montenegro,MG:madagascarRegion,MK:northMacedonia,ML:mali,MM:myanmar,MN:mongolia,MP:northernMariana,MQ:martinique,MR:mauritania,MS:montserrat,MT:malta,MU:mauritius,MV:maldives,MW:malawi,MX:mexico,MY:malaysia,MZ:mozambique,NA:namibia,NE:niger,NI:nicaragua,NL:netherlands,NO:norway,NP:nepal,NZ:newZealand,OM:oman,PA:panama,PE:peru,PH:philippines,PK:pakistan,PL:poland,PM:stPierreMiquelon,PR:puertoRico,PS:palestine,PT:portugal,PY:paraguay,QA:qatar,RO:romania,RS:serbiaNoKosovo,RU:russia,RW:rwanda,SA:saudiArabia,SB:solomonIslands,SC:seychelles,SD:sudan,SE:sweden,SG:singapore,SH:saintHelena,SI:sloveniaRegions,SJ:svalbard,SK:slovakia,SL:sierraLeone,SM:sanMarino,SN:senegal,SO:somalia,SR:suriname,SS:southSudan,ST:saoTomePrincipe,SV:elSalvador,SY:syria,SZ:eswatini,TD:chad,TG:togo,TH:thailand,TJ:tajikistan,TL:timorLeste,TM:turkmenistan,TN:tunisia,TR:turkey,TT:trinidadTobago,TW:taiwan,TZ:tanzania,UA:ukraine,UG:ugandaRegions,UY:uruguay,UZ:uzbekistan,VC:saintVincent,VE:venezuela,VG:britishVirginIslands,VI:usVirginIslands,VN:vietnam,WS:samoa,YE:yemen,ZA:southAfrica,ZM:zambia,ZW:zimbabwe,XK:kosovo';
+const WORD={states:'AT DE MX SD SS VE','states and territories':'AU IN MY',provinces:'AF AO AR BG CD CR CU DO EC GA ID IR KH LA MN NL NP PA SB TH TR ZA ZM ZW','provinces and territories':'CA','provinces and regions':'CN','provinces and cities':'KR VN',counties:'EE HR HU IE KE LR NO RO SE',cantons:'CH LU',prefectures:'JP',departments:'BJ BO CO GT HN HT NI PY SV UY',governorates:'BH EG IQ JO KW LB OM PS SY TN YE',emirates:'AE',parishes:'AD BB JM',districts:'PT',countries:'GB'};
+const THE=' AE BS CD CF DO GB GM KM MV NL PH SC SB ',cap1=t=>t[0].toUpperCase()+t.slice(1),TOT=LS0('globe.totals');
+function LS0(k){try{return JSON.parse(localStorage.getItem(k))||{}}catch{return{}}}
+for(const e of MAPS.split(',')){const [cc,f]=e.split(':'),t=Object.keys(WORD).find(k=>WORD[k].split(' ').includes(cc))||'regions';REG[cc]={w:t+' in '+(THE.includes(' '+cc+' ')?'the ':'')+C[cc].n,f:f+'Low',alt:f+'High',n:TOT[cc]||0,auto:1}}
+for(const [cc,g] of Object.entries(REG)){if(g.auto)continue;const [a,b]=g.l.split('|');g.ids=[];for(const [l,x] of [[a,0],[b,1]])for(const e of l.split(',')){const [i,n]=e.split(':'),id=cc+'-'+i;RG[id]={id,cc,n,x};g.ids.push(id)}g.n=g.ids.length-1}
 const SHP={},shpP={},GEO='https://cdn.jsdelivr.net/npm/@amcharts/amcharts5-geodata@5.1.4/';
 function snap(f,g){const ring=l=>{const o=[];for(const [x,y] of l){const p=[Math.round(x*g)/g,Math.round(y*g)/g],z=o.at(-1);if(!z||z[0]!==p[0]||z[1]!==p[1])o.push(p)}return o},size=l=>d3.geoArea({type:'Polygon',coordinates:[l]}),
   poly=([a,...holes])=>{const o=ring(a);if(o.length<4||size(o)>1)return null;return[o,...holes.map(ring).filter(l=>l.length>3&&size(l)>6)]},ps=(f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates).map(poly).filter(Boolean);
   return ps.length?{...f,geometry:{type:'MultiPolygon',coordinates:ps}}:null}
 // Load a country's state outlines once. Points snap to a fine grid, so detailed files stay quick to draw.
-function shapes(cc){return shpP[cc]??=import(GEO+REG[cc].f+'.js').then(m=>{
-  SHP[cc]=m.default.features.filter(f=>RG[f.id]).map(f=>snap(f,25)||f);
-  regOf.c={};if(!editing())render();else{D=derive();dirtyMap()}}).catch(()=>{SHP[cc]=null})}
-function regOf(c){if(c.r)return c.cc+'-'+c.r;if(!SHP[c.cc])return null;return (regOf.c??={})[c.k]??=SHP[c.cc].find(f=>d3.geoContains(f,[c.lon,c.lat]))?.id||''}
+function shapes(cc){return shpP[cc]??=import(GEO+REG[cc].f+'.js').catch(e=>{if(REG[cc].alt)return import(GEO+REG[cc].alt+'.js');throw e}).then(m=>{
+  const g=REG[cc],c=C[cc],ext=57*Math.sqrt(AREA[cc]||.0002),q=Math.max(25,Math.min(5000,Math.round(600/ext))),L=[];
+  for(const f of m.default.features){let id=String(f.id||'');if(!/^[\w-]{1,24}$/.test(id))continue;
+    // some files also draw bits of neighboring countries: leave those out
+    if(!id.startsWith(cc+'-')){if(C[id]||C[id.split('-')[0]]&&id[2]==='-')continue;id=cc+'-'+id}
+    if(g.auto)RG[id]??={id,cc,n:String(f.properties?.name||id).slice(0,60),x:0};if(RG[id]&&f.geometry)L.push({...(snap(f,q)||f),id})}
+  if(!L.length)throw 0;
+  if(g.auto){g.ids=[...new Set(L.map(f=>f.id))].sort((a,b)=>RG[a].n.localeCompare(RG[b].n));g.n=TOT[cc]=g.ids.length;LS.set('globe.totals',TOT)}
+  SHP[cc]=L;for(const k in RC)if(k.startsWith('p-'+cc+'-')&&!RC[k])delete RC[k];
+  D=derive();LS.set('globe.regions',RC);if(!editing())render();else dirtyMap()}).catch(()=>{SHP[cc]=null;if(!editing())render()})}
+// Which region a city is in. Answers are remembered, so a country's map is needed only once.
+const RC=LS0('globe.regions');
+function regOf(c){if(c.r)return c.cc+'-'+c.r;if(RC[c.k])return RC[c.k];if(!SHP[c.cc])return null;
+  const pt=[c.lon,c.lat];let f=SHP[c.cc].find(f=>d3.geoContains(f,pt));
+  // coastal cities can fall just outside a simplified outline: take the nearest region within about 25 km
+  if(!f){let bd=.004;for(const g of SHP[c.cc])for(const p of g.geometry.type==='Polygon'?[g.geometry.coordinates]:g.geometry.coordinates)for(const v of p[0])if(Math.abs(v[1]-pt[1])<.4){const d=d3.geoDistance(v,pt);if(d<bd){bd=d;f=g}}}
+  return RC[c.k]=f?.id||''}
+// Look up visited cities a couple of countries at a time, in the background.
+let looking=0;
+function lookup(){if(demo||!F.length)return;for(const c of D.cities){if(looking>=2)return;if(c.s==='been'&&REG[c.cc]&&!c.r&&!RC[c.k]&&RC[c.k]!==''&&!shpP[c.cc]){looking++;shapes(c.cc).finally(()=>{looking--;lookup()})}}}
 const INDEX=[...Object.values(C).map(c=>({c,s:fold(c.n)+' '+(ALIAS[c.cc]||''),n:fold(c.n)})),...Object.values(P).map(p=>({p,s:fold(p.n),n:fold(p.n)}))];
 
 /* ---------- saved travels ---------- */
@@ -162,6 +184,9 @@ const DEMO={};
 for(const cc of ['CA','FR','BR','ZA']) DEMO['c-'+cc]={k:'c-'+cc,t:'c',cc,s:'been'};
 for(const cc of ['NO','MN','CL','TZ','MG']) DEMO['c-'+cc]={k:'c-'+cc,t:'c',cc,s:'want'};
 const all=()=>Object.values(demo?DEMO:items).filter(i=>i.t!=='me');
+const setMe=o=>{const m={k:'me',t:'me',n:'',...items.me,...o};return put({me:m.n||m.maps?.length?m:null})};
+// The countries whose region maps go on images: the ones picked, or those with the most regions visited.
+const feats=G=>{const p=!demo&&Array.isArray(items.me?.maps)?items.me.maps.filter(k=>REG[k]):[];return p.length?p.filter(k=>regN(G,k)).slice(0,3):Object.keys(REG).filter(k=>regN(G,k)>1).sort((a,b)=>regN(G,b)-regN(G,a)).slice(0,3)};
 const owner=()=>demo?'':String(items.me?.n||'').trim(),own=()=>owner()?owner()+'’s ':'My ';
 const get=k=>(demo?DEMO:items)[k];
 function store(){if(!LS.set('globe.items',items))where('This browser is not letting the page save. Your places will be lost when you close it.')}
@@ -176,11 +201,11 @@ where('Your places are saved only in this browser. Back them up now and then.');
 // A backup is a plain JSON list. Everything in it is checked before it is used.
 function clean(v){
   if(!v||typeof v!=='object')return null;const S=['been','want','air'],t=(x,n)=>String(x??'').slice(0,n);
-  if(v.t==='me'){const n=t(v.n,40).trim();return n?{k:'me',t:'me',n}:null}
+  if(v.t==='me'){const n=t(v.n,40).trim(),maps=Array.isArray(v.maps)?v.maps.filter(k=>Object.hasOwn(REG,k)).slice(0,3):[];return n||maps.length?{k:'me',t:'me',n,maps}:null}
   if(!Object.hasOwn(C,v.cc)||!S.includes(v.s))return null;
   const at=Number(v.at)||0;
   if(v.t==='c')return{k:'c-'+v.cc,t:'c',cc:v.cc,s:v.s,at};
-  if(v.t==='r')return Object.hasOwn(RG,v.id)&&RG[v.id].cc===v.cc?{k:'r-'+v.id,t:'r',cc:v.cc,id:v.id,n:RG[v.id].n,s:'been',at}:null;
+  if(v.t==='r')return Object.hasOwn(REG,v.cc)&&/^[\w-]{1,28}$/.test(v.id)&&v.id.startsWith(v.cc+'-')?{k:'r-'+v.id,t:'r',cc:v.cc,id:v.id,n:t(v.n,60),s:'been',at}:null;
   if(v.t!=='p')return null;const lat=Number(v.lat),lon=Number(v.lon),n=t(v.n,60).trim();
   if(!n||!(Math.abs(lat)<=90)||!(Math.abs(lon)<=180))return null;
   const o={k:'p-'+v.cc+'-'+slug(n),t:'p',cc:v.cc,n,lat,lon,s:v.s,at};
@@ -198,14 +223,15 @@ const editing=()=>$('sel').contains(document.activeElement)&&document.activeElem
 let D={};
 function derive(list=all()){
   const st={},cities=[],reg=new Set(),rank={been:3,want:2,air:1};
-  for(const i of list){if(i.t==='p')cities.push(i);if((rank[i.s]||0)>(rank[st[i.cc]]||0))st[i.cc]=i.s;if(i.s==='been'&&REG[i.cc]){const id=i.t==='r'?i.id:i.t==='p'&&regOf(i);if(RG[id])reg.add(id)}}
+  for(const i of list){if(i.t==='p')cities.push(i);if((rank[i.s]||0)>(rank[st[i.cc]]||0))st[i.cc]=i.s;if(i.s==='been'&&REG[i.cc]){const id=i.t==='r'?i.id:i.t==='p'&&regOf(i);if(id&&(RG[id]||!REG[i.cc].ids))reg.add(id)}}
   const been=Object.keys(st).filter(c=>st[c]==='been'),want=Object.keys(st).filter(c=>st[c]==='want');
   const stops=cities.filter(c=>c.s==='been'&&c.d).sort((a,b)=>a.d.localeCompare(b.d)||(a.at||0)-(b.at||0));
   let km=0;const legs=[];
   stops.forEach((s,i)=>{if(i){const p=stops[i-1],r=d3.geoDistance([p.lon,p.lat],[s.lon,s.lat]);s=0;km+=r*6371;legs.push([p,stops[i],r])}});
   return{st,been,want,reg,air:Object.keys(st).filter(c=>st[c]==='air'),cities,stops,legs,km,un:been.filter(c=>C[c].un).length,conts:new Set(been.map(c=>C[c].cont)).size,bc:cities.filter(c=>c.s==='been').length};
 }
-const regN=(G,cc)=>[...G.reg].filter(i=>RG[i].cc===cc&&!RG[i].x).length;
+const regN=(G,cc)=>[...G.reg].filter(i=>i.startsWith(cc+'-')&&!RG[i]?.x).length;
+const ofN=(G,cc)=>REG[cc].n?`${regN(G,cc)} of ${REG[cc].n}`:regN(G,cc)+' visited';
 const pct=v=>{v*=100;return(v&&v<10?v.toFixed(1):Math.round(v))+'%'};
 const extra=G=>{const o=G.been.filter(c=>!C[c].un);return o.length?`, +${o.length} ${o.some(c=>c==='XK'||c==='TW')?'other place':'territory'}`.replace(/(place|territory)$/,w=>o.length===1?w:w==='place'?'places':'territories'):''};
 const tally=G=>[[G.un,(G.un===1?'country':'countries')+extra(G)],[G.bc,G.bc===1?'place':'places'],[G.conts,G.conts===1?'continent':'continents']];
@@ -216,7 +242,7 @@ const color=cc=>CONT[C[cc].cont][1];
 function render(){
   D=derive();
   $('demo').hidden=!demo;
-  $('title').textContent=own()+'travel globe';for(const cc in REG)if(D.st[cc]==='been')shapes(cc);
+  $('title').textContent=own()+'travel globe';setTimeout(lookup,400);if(S.sel?.cc&&REG[S.sel.cc])shapes(S.sel.cc);
   $('stats').innerHTML=tally(D).map(([n,l])=>`<div><span class="num">${n}</span><span>${l}</span></div>`).join('');
   for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',b.dataset.t===S.tab);
   $('view').innerHTML=VIEWS[S.tab]();
@@ -237,12 +263,15 @@ const VIEWS={
   D.stops.map(s=>{const yy=s.d.slice(0,4),h=yy!==y?`<h2 class="year">${esc(yy)}</h2>`:'';y=yy;return h+`<div class="row"><span class="flag">${flag(s.cc)}</span><button class="go" data-a="p" data-v="${esc(s.k)}">${esc(s.n)}<small>${esc(month(s.d))}${s.note?', '+esc(s.note):''}</small></button></div>`}).join('');
  },
  states(){
-  const cs=Object.keys(REG),cc=S.rc||(S.rc=[...cs].sort((a,b)=>regN(D,b)-regN(D,a))[0]),g=REG[cc],n=regN(D,cc),cap=g.ids.at(-1);shapes(cc);
-  const by={};for(const c of D.cities)if(c.cc===cc&&c.s==='been'){const i=regOf(c);if(i)(by[i]??=[]).push(c.n)}
-  return`<div class="chips">${cs.map(k=>`<button data-a="rc" data-v="${k}" aria-pressed="${k===cc}">${flag(k)} ${esc(C[k].n)}</button>`).join('')}</div>
-  <div class="bl"><span>${g.w}</span><span>${n} of ${g.n}, ${pct(n/g.n)}</span></div><div class="bar"><i style="width:${n/g.n*100}%;background:var(--hot)"></i></div>`+rmap(cc)+
-  `<p style="margin:10px 0 4px">Tap a state on the map or in the list.</p>`+Object.entries(by).sort((a,b)=>RG[a[0]].n.localeCompare(RG[b[0]].n)).map(([i,l])=>`<div class="row"><span style="flex:1"><b>${esc(RG[i].n)}</b><small>${esc(l.join(', '))}</small></span></div>`).join('')+
-  `<div class="chips" style="margin-top:14px">${g.ids.map(i=>`<button data-a="reg" data-v="${i}" aria-pressed="${D.reg.has(i)}">${esc(RG[i].n)}</button>`).join('')}</div><p style="color:var(--soft);font-size:14px">${esc(RG[cap].n)} is a federal district, so it isn’t counted among the ${g.n} states.</p>`;
+  const seen=Object.keys(REG).filter(k=>D.st[k]==='been').sort((a,b)=>regN(D,b)-regN(D,a)||C[a].n.localeCompare(C[b].n)),cc=S.rc||(S.rc=seen[0]||'US'),g=REG[cc],n=regN(D,cc),by={};shapes(cc);
+  for(const c of D.cities)if(c.cc===cc&&c.s==='been'){const i=regOf(c);if(i&&RG[i])(by[i]??=[]).push(c.n)}
+  const opt=k=>`<option value="${k}"${k===cc?' selected':''}>${esc(C[k].n)}</option>`,cp=g.ids?.find(i=>RG[i].x);
+  return`<label for="rsel" style="display:block;font-weight:600;margin-bottom:6px">Country</label><select id="rsel">${seen.length?`<optgroup label="Visited">${seen.map(opt).join('')}</optgroup>`:''}<optgroup label="All countries">${Object.keys(REG).filter(k=>!seen.includes(k)).sort((a,b)=>C[a].n.localeCompare(C[b].n)).map(opt).join('')}</optgroup></select>
+  <div class="bl" style="margin-top:14px"><span>${esc(cap1(g.w))}</span><span>${ofN(D,cc)}${g.n?', '+pct(n/g.n):''}</span></div><div class="bar"><i style="width:${g.n?n/g.n*100:0}%;background:var(--hot)"></i></div>`+rmap(cc)+
+  (g.ids?`<p style="margin:10px 0 4px">Tap the map or the list to mark where you’ve been.</p>`+Object.entries(by).sort((a,b)=>RG[a[0]].n.localeCompare(RG[b[0]].n)).map(([i,l])=>`<div class="row"><span style="flex:1"><b>${esc(RG[i].n)}</b><small>${esc(l.join(', '))}</small></span></div>`).join('')+
+  `<div class="chips" style="margin-top:14px">${g.ids.map(i=>`<button data-a="reg" data-v="${esc(i)}" aria-pressed="${D.reg.has(i)}">${esc(RG[i].n)}</button>`).join('')}</div>`:'')+
+  (cp?`<p style="color:var(--soft);font-size:14px">${esc(RG[cp].n)} is a federal district, so it isn’t counted among the ${g.n} states.</p>`:'')+
+  (seen.length>1?`<h2 class="year">Your countries</h2>${seen.map(k=>`<div class="row"><span class="flag">${flag(k)}</span><button class="go" data-a="states" data-v="${k}">${esc(C[k].n)}<small>${ofN(D,k)}</small></button></div>`).join('')}`:'');
  },
  world(){
   const pct=(D.un/UN*100);
@@ -252,15 +281,16 @@ const VIEWS={
    return`<div class="bl"><span>${n}</span><span>${b} of ${t}</span></div><div class="bar"><i style="width:${b/t*100}%;background:var(--hot)"></i></div>`}).join('')+
   `<p style="color:var(--soft);font-size:14px">The ${UN} are the UN’s 193 members plus its two observer states. ${D.been.length-D.un?`You have also been to ${D.been.length-D.un} other ${D.been.length-D.un===1?'place':'places'}, such as territories.`:'Territories and other places count in your total above, not here.'}</p>`}
 };
-const rproj=(cc,w,h,p=8)=>(cc==='US'?d3.geoAlbersUsa():d3.geoMercator()).fitExtent([[p,p],[w-p,h-p]],{type:'FeatureCollection',features:SHP[cc]});
-function rmap(cc){if(!SHP[cc])return SHP[cc]===null?'':'<p>Drawing the map…</p>';const w=600,h=cc==='US'?380:cc==='NG'?480:600,pr=rproj(cc,w,h),path=d3.geoPath(pr);
-  return`<svg class="rmap" viewBox="0 0 ${w} ${h}" aria-hidden="true">${SHP[cc].map(f=>`<path data-a="reg" data-v="${f.id}" d="${path(f)||''}" fill="${D.reg.has(f.id)?color(cc):'#496577'}"><title>${esc(RG[f.id].n)}</title></path>`).join('')}${D.cities.filter(c=>c.cc===cc&&c.s==='been').map(c=>{const q=pr([c.lon,c.lat]);return q?`<circle cx="${q[0]}" cy="${q[1]}" r="6"/>`:''}).join('')}</svg>`}
+const rproj=(cc,w,h,p=8)=>{const fc={type:'FeatureCollection',features:SHP[cc]},c=CEN[cc]||[0,0];return(cc==='US'?d3.geoAlbersUsa():d3.geoAzimuthalEqualArea().rotate([-c[0],-c[1]]).clipAngle(89)).fitExtent([[p,p],[w-p,h-p]],fc)};
+function rmap(cc){if(!SHP[cc])return SHP[cc]===null?'<p>This map could not load. Check your connection and reopen the page.</p>':'<p>Drawing the map…</p>';
+  const w=600,b=d3.geoPath(rproj(cc,w,w)).bounds({type:'FeatureCollection',features:SHP[cc]}),h=Math.round(Math.max(260,Math.min(720,(b[1][1]-b[0][1])/(b[1][0]-b[0][0])*584+16))),pr=rproj(cc,w,h),path=d3.geoPath(pr);
+  return`<svg class="rmap" viewBox="0 0 ${w} ${h}" aria-hidden="true">${SHP[cc].map(f=>`<path data-a="reg" data-v="${esc(f.id)}" d="${path(f)||''}" fill="${D.reg.has(f.id)?color(cc):'#496577'}"><title>${esc(RG[f.id].n)}</title></path>`).join('')}${D.cities.filter(c=>c.cc===cc&&c.s==='been').map(c=>{const q=pr([c.lon,c.lat]);return q?`<circle cx="${q[0]}" cy="${q[1]}" r="6"/>`:''}).join('')}</svg>`}
 function card(){
   const e=$('sel'),s=S.sel;e.hidden=!s;if(!s)return;
   if(s.cc){const c=C[s.cc],st=D.st[s.cc];
     const cs=[...Object.values(P).filter(p=>p.cc===s.cc),...D.cities.filter(p=>p.cc===s.cc&&!P[p.k])];
     e.innerHTML=`<header><span class="flag">${flag(s.cc)}</span><div><h2>${esc(c.n)}</h2><p>${CONT[c.cont][0]}</p></div><button data-a="x" aria-label="Close">Close</button></header>
-    <div class="three"><button class="act" data-a="mark" data-v="been" aria-pressed="${st==='been'}">${st==='been'?'Been here':'I’ve been'}</button><button class="act" data-a="mark" data-v="want" aria-pressed="${st==='want'}">Want to go</button><button class="act" data-a="mark" data-v="air" aria-pressed="${st==='air'}">Layover</button></div>${REG[s.cc]?`<div class="chips" style="margin-top:12px"><button data-a="states" data-v="${s.cc}">${REG[s.cc].w}, ${regN(D,s.cc)} of ${REG[s.cc].n}</button></div>`:''}
+    <div class="three"><button class="act" data-a="mark" data-v="been" aria-pressed="${st==='been'}">${st==='been'?'Been here':'I’ve been'}</button><button class="act" data-a="mark" data-v="want" aria-pressed="${st==='want'}">Want to go</button><button class="act" data-a="mark" data-v="air" aria-pressed="${st==='air'}">Layover</button></div>${REG[s.cc]?`<div class="chips" style="margin-top:12px"><button data-a="states" data-v="${s.cc}">${esc(cap1(REG[s.cc].w))}, ${ofN(D,s.cc)}</button></div>`:''}
     <label>${cs.length?'Tap the places you’ve been':'Places here'}</label><div class="chips">${cs.map(p=>`<button data-a="city" data-v="${esc(p.k)}" aria-pressed="${get(p.k)?.s==='been'}">${esc(p.n)}</button>`).join('')}</div>
     <label for="own">Somewhere else in ${esc(c.n)}</label><div style="display:flex;gap:8px"><input id="own" maxlength="60" placeholder="Name of the place"><button data-a="own" style="flex:none">Pin it</button></div>`;
   }else{const p=get(s.k)||P[s.k];if(!p){S.sel=null;e.hidden=true;return}const on=get(s.k);
@@ -279,7 +309,7 @@ const pdoc=(p,s)=>({...p,s,at:p.at||Date.now()});
 document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-a]');if(!b)return;const v=b.dataset.v,s=S.sel;
   ({c(){select({cc:v})},p(){select({k:v})},x(){select(null)},demo(){demo=true;S.tab='journey';S.sel=null;spin=!calm;render()},
-   list(){S.list=v;render()},play(){playing?stopPlay():play()},rc(){S.rc=v;render()},states(){S.rc=v;S.tab='states';S.sel=null;render();$('tabs').scrollIntoView({block:'start'})},
+   list(){S.list=v;render()},play(){playing?stopPlay():play()},states(){S.rc=v;S.tab='states';S.sel=null;render();$('tabs').scrollIntoView({block:'start'})},
    reg(){const g=RG[v],on=!demo&&D.reg.has(v),top=$('panel').scrollTop;if(on){const ch={['r-'+v]:null};for(const c of D.cities)if(c.cc===g.cc&&c.s==='been'&&regOf(c)===v)ch[c.k]=null;if(items['c-'+g.cc]?.s!=='been')ch['c-'+g.cc]=cdoc(g.cc,'been');const o=put(ch);toast(g.n+' removed',o)}else put({['r-'+v]:{k:'r-'+v,t:'r',cc:g.cc,id:v,n:g.n,s:'been',at:Date.now()}});$('panel').scrollTop=top},
    mark(){const cc=s.cc,cur=demo?null:D.st[cc];if(cur===v){const ch={['c-'+cc]:null};for(const p of all())if(p.cc===cc)ch[p.k]=null;toast(C[cc].n+' removed',put(ch))}
      else if(v!=='been'&&cur==='been'){const ch={['c-'+cc]:cdoc(cc,v)};for(const p of all())if(p.cc===cc&&p.s==='been'&&p.t!=='c')ch[p.k]=null;toast(C[cc].n+(v==='air'?' is now a layover':' moved to your wish list'),put(ch))}
@@ -299,7 +329,8 @@ $('sel').addEventListener('change',e=>{const s=S.sel;if(!s?.k)return;const o=get
   function save(n){const id=e.relatedTarget?.id;if(demo){DEMO[n.k]=n;D=derive()}else{items[n.k]=n;store();D=derive()}$('view').innerHTML=VIEWS[S.tab]();dirtyMap()}
 });
 $('sel').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='own')document.querySelector('[data-a=own]').click();else if(e.key==='Enter'&&e.target.tagName==='INPUT')e.target.blur()});
-$('view').addEventListener('change',e=>{if(e.target.id==='hello'){const n=e.target.value.trim();put({me:n?{k:'me',t:'me',n}:null})}});
+$('view').addEventListener('change',e=>{if(e.target.id==='rsel'){S.rc=e.target.value;render();$('rsel').focus()}
+  if(e.target.id==='hello'){const n=e.target.value.trim();setMe({n})}});
 $('tabs').onclick=e=>{const t=e.target.dataset.t;if(t){S.tab=t;render()}};
 $('mine').onclick=()=>{demo=false;S.tab='places';S.sel=null;stopPlay();render();$('q').focus()};
 function match(q){const f=fold(q);if(!f)return[];return INDEX.map(i=>{const a=i.n===f||i.c&&(ALIAS[i.c.cc]||'').split(' ').includes(f)?0:i.n.startsWith(f)?1:(' '+i.s).includes(' '+f)?2:i.s.includes(f)&&f.length>2?3:9;return[a+(i.c?0:.5),i]}).filter(x=>x[0]<9).sort((a,b)=>a[0]-b[0]||a[1].n.length-b[1].n.length).map(x=>x[1])}
@@ -437,17 +468,17 @@ function draw(kind,size,year){
     stack(x,b,[B.title(name),nums,B.gap(10),B.bar('The world’s countries',`${G.un} of ${UN}, ${pct(G.un/UN)}`,G.un/UN,RED),...facts(G,B)])}
   if(kind==='journey'){const [a,b]=split(.52);route(x,a,G,2.1);const far=[...G.legs].sort((p,q)=>q[2]-p[2])[0],f=G.stops[0],l=G.stops.at(-1),ys={};G.stops.forEach(s=>ys[s.d.slice(0,4)]=(ys[s.d.slice(0,4)]||0)+1);const top=Object.entries(ys).sort((p,q)=>q[1]-p[1])[0];
     stack(x,b,[B.title(own()+(year?year+' ':'')+'journey'),B.nums([[Math.round(G.km).toLocaleString('en'),'km between stops'],[G.stops.length,plural(G.stops.length,'stop','stops')]]),B.fact('First stop',`${f.n}, ${month(f.d)}`),...(l!==f?[B.fact('Latest stop',`${l.n}, ${month(l.d)}`)]:[]),...(far?[B.fact('Longest hop',`${far[0].n} to ${far[1].n}, ${Math.round(far[2]*6371).toLocaleString('en')} km`)]:[]),...(!year&&Object.keys(ys).length>1?[B.fact('Busiest year',`${top[0]}, ${top[1]} ${plural(top[1],'stop','stops')}`)]:[])])}
-  const RL=Object.keys(REG).filter(k=>regN(G,k)).sort((p,q)=>regN(G,q)/REG[q].n-regN(G,p)/REG[p].n);
+  const RL=feats(G).filter(k=>REG[k].n);
   if(kind==='passport'){const [a,b]=split(size==='story'?.34:.36);a.x+=20;a.w-=40;a.y+=20;a.h-=20;world(x,a,G,wide?1.8:1.5);
     const terr=G.been.filter(k=>!C[k].un),air=year?[]:D.air,row=(t,n,m,col)=>B.bar(t,`${n} of ${m}, ${pct(n/m)}`,n/m,col);
-    stack(x,b,[B.title(own()+(year?year+' ':'')+'travel passport'),{h:64,draw:y=>txt(x,year?'Trips in '+year:'As of '+new Date().toLocaleDateString('en',{month:'long',year:'numeric'}),0,y+24,30,{c:MUTE,w:500})},row('Countries',G.un,UN,RED),row('Continents',G.conts,7,RED),...RL.map(k=>row(REG[k].w[0].toUpperCase()+REG[k].w.slice(1),regN(G,k),REG[k].n,RED)),...(terr.length?[B.fact('Also visited',terr.map(k=>C[k].n).join(', '))]:[]),...(air.length?[B.fact('Layover only',air.map(k=>C[k].n).join(', '))]:[])])}
-  if(kind==='states'){if(!RL.length)return'Mark some states in the States tab first, and this image will map them.';
-    const n=RL.length,ty=wide?130:150,gap=44,cw=wide?(w-2*m-gap*(n-1))/n:w-2*m,ch=wide?h-ty-foot-30:(h-ty-foot-30-gap*(n-1))/n;txt(x,own()+(year?year+' ':'')+'states',m,ty-40,wide?60:66,{serif:1,w:400,max:w-2*m});
+    stack(x,b,[B.title(own()+(year?year+' ':'')+'travel passport'),{h:64,draw:y=>txt(x,year?'Trips in '+year:'As of '+new Date().toLocaleDateString('en',{month:'long',year:'numeric'}),0,y+24,30,{c:MUTE,w:500})},row('Countries',G.un,UN,RED),row('Continents',G.conts,7,RED),...RL.map(k=>row(cap1(REG[k].w),regN(G,k),REG[k].n,RED)),...(terr.length?[B.fact('Also visited',terr.map(k=>C[k].n).join(', '))]:[]),...(air.length?[B.fact('Layover only',air.map(k=>C[k].n).join(', '))]:[])])}
+  if(kind==='states'){if(!RL.length)return'Pick up to three countries below, or mark some regions in the States tab, and this image will map them.';
+    const n=RL.length,ty=wide?130:150,gap=44,cw=wide?(w-2*m-gap*(n-1))/n:w-2*m,ch=wide?h-ty-foot-30:(h-ty-foot-30-gap*(n-1))/n;txt(x,own()+(year?year+' ':'')+(RL.every(k=>REG[k].w.includes('tates'))?'states':'regions'),m,ty-40,wide?60:66,{serif:1,w:400,max:w-2*m});
     RL.forEach((k,i)=>{const X=wide?m+i*(cw+gap):m,Y=wide?ty:ty+i*(ch+gap),side=cw/ch>1.45,mw=side?cw*.58:cw,mh=side?ch:ch-250,v=regN(G,k),t=REG[k].n,tx=side?X+mw+36:X,tw=side?cw-mw-36:cw;
       inRect(x,{x:X,y:Y,w:mw,h:mh},28,()=>{x.fillStyle='#0e3347';x.fillRect(0,0,mw,mh);if(!SHP[k])return;const pr=rproj(k,mw,mh,26),path=d3.geoPath(pr,x);x.lineJoin='round';
         for(const on of [0,1]){x.beginPath();for(const f of SHP[k])if(G.reg.has(f.id)==on)path(f);x.fillStyle=on?color(k):'#496577';x.fill();x.strokeStyle='#092638';x.lineWidth=1.6;x.stroke()}
         for(const c of G.cities)if(c.cc===k){const q=pr([c.lon,c.lat]);if(!q)continue;x.beginPath();x.arc(q[0],q[1],6,0,7);x.fillStyle='#faf7ee';x.fill();x.lineWidth=3;x.strokeStyle='#092638';x.stroke()}});
-      const y0=side?Y+ch/2-120:Y+mh+10,cap=G.reg.has(REG[k].ids.at(-1));txt(x,`${v}`,tx,y0+100,104,{w:700,c:RED});txt(x,`of ${t} ${REG[k].w}`,tx,y0+148,32,{max:tw});x.fillStyle='#ffffff26';x.beginPath();x.roundRect(tx,y0+170,tw,20,10);x.fill();x.fillStyle=RED;x.beginPath();x.roundRect(tx,y0+170,Math.max(20,tw*v/t),20,10);x.fill();txt(x,pct(v/t)+(cap?', plus '+RG[REG[k].ids.at(-1)].n:''),tx,y0+228,28,{c:MUTE,max:tw})})}
+      const y0=side?Y+ch/2-120:Y+mh+10,cp=REG[k].ids?.find(i=>RG[i].x),cap=cp&&G.reg.has(cp);txt(x,`${v}`,tx,y0+100,104,{w:700,c:RED});txt(x,`of ${t} ${REG[k].w}`,tx,y0+148,32,{max:tw});x.fillStyle='#ffffff26';x.beginPath();x.roundRect(tx,y0+170,tw,20,10);x.fill();x.fillStyle=RED;x.beginPath();x.roundRect(tx,y0+170,Math.max(20,tw*v/t),20,10);x.fill();txt(x,pct(v/t)+(cap?', plus '+RG[cp].n:''),tx,y0+228,28,{c:MUTE,max:tw})})}
   if(kind==='conts'){const n=wide?3:2,ro=6/n,gap=30,ty=wide?120:150;txt(x,own()+(year||'continents'),m,ty-34,wide?60:68,{serif:1,w:400,max:w*.52});txt(x,`${G.un} of ${UN} countries`,w-m,ty-34,34,{a:'right',max:w*.3});
     const cw=(w-2*m-gap*(n-1))/n,ch=(h-ty-foot-20-gap*(ro-1))/ro;
     Object.keys(BOX).forEach((k,i)=>{const X=m+(i%n)*(cw+gap),Y=ty+Math.floor(i/n)*(ch+gap),mh=ch-86,[lo,la,rd]=BOX[k],t=Object.values(C).filter(q=>q.cont===k&&q.un).length,b=G.been.filter(q=>C[q].cont===k&&C[q].un).length;
@@ -477,8 +508,8 @@ function atlas(c,w,h,G,year){
   const nm=owner();if(nm)spaced(c,nm.toUpperCase(),m,46,17,4,A.mint);
   txt(c,year||new Date().toLocaleDateString('en',{month:'long',year:'numeric'}).toUpperCase(),r,46,16,{a:'right',c:A.soft});
   txt(c,year?`My ${year} atlas`:'My travel atlas',m-2,128,74,{serif:1,w:400,c:A.cream,max:iw});
-  const RL=['US','NG','BR',...Object.keys(REG)].filter((k,i,a)=>a.indexOf(k)===i&&regN(G,k)).slice(0,3);
-  const S=[[G.un,G.un===1?'Country':'Countries'],[G.conts,G.conts===1?'Continent':'Continents'],...RL.map(k=>[regN(G,k),REG[k].w])];
+  const RL=feats(G).filter(k=>REG[k].n);
+  const S=[[G.un,G.un===1?'Country':'Countries'],[G.conts,G.conts===1?'Continent':'Continents'],...RL.map(k=>[regN(G,k),cap1(REG[k].w)])];
   if(S.length<5&&G.bc)S.push([G.bc,G.bc===1?'Place':'Places']);if(S.length<5&&G.km>1)S.push([Math.round(G.km).toLocaleString('en'),'km between stops']);
   const cw=iw/S.length;S.forEach(([n,l],i)=>{const X=m+cw*i+2;if(i)rule(c,X-18,176,X-18,244);txt(c,String(n),X,202,44,{w:700,c:A.mint,max:cw-26});txt(c,l,X,239,19,{c:A.cream,max:cw-26})});
   rule(c,m,268,r,268);
@@ -512,12 +543,12 @@ function atlas(c,w,h,G,year){
     c.beginPath();c.arc(X,Y,5,0,7);c.fillStyle=o.col;c.fill();c.lineWidth=1.6;c.strokeStyle=A.navy;c.stroke()});
   // cream panel: state maps first, then continents to make three
   const B=wide?{x:T.w,y:0,w:w-T.w,h}:{x:0,y:T.h,w,h:h-T.h};c.fillStyle=A.cream;c.fillRect(B.x,B.y,B.w,B.h);
-  const P=RL.map(k=>{const v=regN(G,k),t=REG[k].n,cp=REG[k].ids.at(-1),ex=[...(G.reg.has(cp)?[RG[cp].n]:[]),...(k==='US'?USX.filter(q=>G.st[q]==='been').map(q=>C[q].n):[])],ns=[...G.reg].filter(i=>RG[i].cc===k&&!RG[i].x).map(i=>RG[i].n).sort();
-    return{t:C[k].n,n:`${v} / ${t}`,sub:pct(v/t)+(ex.length?'  •  Plus '+ex.join(', '):ns.length<4?'  •  '+ns.join(', '):''),draw(a){if(!SHP[k])return;const p=rproj(k,a.w,a.h,0),g=d3.geoPath(p,c);for(const on of [false,true]){c.beginPath();for(const f of SHP[k])if(G.reg.has(f.id)===on)g(f);c.fillStyle=on?A.green:A.pale;c.fill();c.strokeStyle=A.cream;c.lineWidth=.8;c.stroke()}}}});
+  const P=RL.map(k=>{const v=regN(G,k),t=REG[k].n,cp=REG[k].ids?.find(i=>RG[i].x),ex=[...(cp&&G.reg.has(cp)?[RG[cp].n]:[]),...(k==='US'?USX.filter(q=>G.st[q]==='been').map(q=>C[q].n):[])],ns=[...G.reg].filter(i=>i.startsWith(k+'-')&&RG[i]&&!RG[i].x).map(i=>RG[i].n).sort();
+    return{t:C[k].n,n:`${v} / ${t}`,sub:pct(v/t)+(ex.length?'  •  Plus '+ex.join(', '):ns.length&&ns.length<4?'  •  '+ns.join(', '):''),draw(a){if(!SHP[k])return;const p=rproj(k,a.w,a.h,0),g=d3.geoPath(p,c);for(const on of [false,true]){c.beginPath();for(const f of SHP[k])if(G.reg.has(f.id)===on)g(f);c.fillStyle=on?A.green:A.pale;c.fill();c.strokeStyle=A.cream;c.lineWidth=.8;c.stroke()}}}});
   const byC=k=>G.been.filter(q=>C[q].cont===k&&C[q].un).length;
   for(const k of Object.keys(BOX).filter(byC).sort((a,b)=>byC(b)-byC(a))){if(P.length>=3)break;const [lo,la,rd]=BOX[k],t=Object.values(C).filter(q=>q.cont===k&&q.un).length,v=byC(k);
     P.push({t:CONT[k][0],n:`${v} / ${t}`,sub:pct(v/t)+' of its countries',draw(a){const g=d3.geoPath(d3.geoAzimuthalEqualArea().rotate([-lo,-la]).clipAngle(88).scale(Math.min(a.w,a.h)/2/(2*Math.sin(rd*Math.PI/360))).translate([a.w/2,a.h/2]).precision(.2),c);for(const on of [false,true]){c.beginPath();for(const f of L)if(C[f.id]?.cont===k&&(G.st[f.id]==='been')===on)g(f);c.fillStyle=on?A.green:A.pale;c.fill();c.strokeStyle=A.cream;c.lineWidth=.8;c.stroke()}}})}
-  const N=Math.max(1,P.length),nv={c:A.navy},ft=RL.length?'State totals exclude territories and federal districts.':'The 195 are UN members and observer states.';
+  const N=Math.max(1,P.length),nv={c:A.navy},ft=RL.some(k=>!REG[k].auto)?'State totals exclude territories and federal districts.':'The 195 are UN members and observer states.';
   if(wide){const ph=(h-70)/N;P.forEach((p,i)=>{const Y=i*ph+10,mw=B.w*.5,a={x:B.x+36,y:Y+26,w:mw,h:ph-52},X=B.x+36+mw+26,W=B.w-mw-98,Z=Y+ph/2;if(i)rule(c,B.x+36,Y,w-36,Y,'#c6d2cd');inRect(c,a,0,()=>p.draw(a));txt(c,p.t,X,Z-34,30,{serif:1,w:400,...nv,max:W});txt(c,p.n,X,Z+16,38,{w:700,c:A.green,max:W});const q=p.sub.split('  •  ');q.forEach((l,j)=>txt(c,l,X,Z+48+j*24,16,{...nv,max:W}))});
     txt(c,ft,B.x+36,h-44,13,{w:400,...nv,max:B.w-72});txt(c,(demo?'Example journey. ':'')+'Maps: amCharts.com',B.x+36,h-22,13,{w:400,...nv})}
   else{const pg=40,pw=(w-2*m-pg*(N-1))/N,H=B.h;P.forEach((p,i)=>{const X=m+i*(pw+pg),mid=X+pw/2,a={x:X,y:B.y+80,w:pw,h:H-258};txt(c,p.t,mid,B.y+58,28,{serif:1,w:400,a:'center',...nv,max:pw});inRect(c,a,0,()=>p.draw(a));txt(c,p.n,mid,B.y+H-129,35,{w:700,a:'center',c:A.green});txt(c,p.sub,mid,B.y+H-92,17,{a:'center',...nv,max:pw})});
@@ -530,7 +561,9 @@ async function preview(){
   $('per').innerHTML='<option value="">All time</option>'+ys.map(y=>`<option${y===IM.y?' selected':''}>${esc(y)}</option>`).join('');$('per').hidden=!ys.length;
   if(document.activeElement!==$('nm'))$('nm').value=owner();
   if(id===job&&!FH)$('posth').textContent='Drawing your picture…';
-  await Promise.race([Promise.all([fine(),...Object.keys(REG).filter(k=>D.st[k]==='been').map(shapes)]),new Promise(q=>setTimeout(q,9000))]);
+  await Promise.race([Promise.all([fine(),...feats(D).map(shapes)]),new Promise(q=>setTimeout(q,9000))]);
+  const has=Object.keys(REG).filter(k=>regN(D,k)).sort((a,b)=>C[a].n.localeCompare(C[b].n)),now=feats(D);$('pick').hidden=demo||!has.length||!['atlas','passport','states'].includes(IM.d);
+  if(!$('pick').contains(document.activeElement)||id===job)$('pick').innerHTML='<label for="pk0">Region maps to show</label>'+[0,1,2].map(i=>`<select id="pk${i}" aria-label="Region map ${i+1}"><option value="">None</option>${has.map(k=>`<option value="${k}"${now[i]===k?' selected':''}>${esc(C[k].n)}</option>`).join('')}</select>`).join('');
   try{await Promise.all(['400 60px "Playfair Display"','400 30px "DM Sans"','600 30px "DM Sans"','700 30px "DM Sans"'].map(f=>document.fonts.load(f)))}catch{}
   if(id!==job)return;const c=draw(IM.d,IM.z,IM.y),im=$('post').querySelector('img'),ok=typeof c!=='string';
   im.hidden=!ok;$('save').disabled=!ok;$('posth').textContent=ok?'Press and hold the picture to save or share it.':c;shot=null;if(!ok)return;
@@ -540,7 +573,8 @@ const images=()=>{if(!F.length)return toast('The map is still loading');stopPlay
 $('card').onclick=$('make').onclick=images;
 $('post').addEventListener('click',e=>{const b=e.target.closest('[data-k],[data-z]');if(!b)return;if(b.dataset.k)IM.d=b.dataset.k;else IM.z=b.dataset.z;const q=b.dataset.k?`[data-k=${IM.d}]`:`[data-z=${IM.z}]`;preview();$('post').querySelector(q)?.focus()});
 $('per').onchange=e=>{IM.y=e.target.value;preview()};
-$('nm').onchange=()=>{const n=$('nm').value.trim();if(demo)return;put({me:n?{k:'me',t:'me',n}:null});preview()};
+$('pick').onchange=e=>{const id=e.target.id;setMe({maps:[...new Set([0,1,2].map(i=>$('pk'+i).value).filter(Boolean))]});preview().then(()=>$(id)?.focus())};
+$('nm').onchange=()=>{const n=$('nm').value.trim();if(demo)return;setMe({n});preview()};
 $('shut').onclick=()=>$('post').close();
 $('save').onclick=async()=>{if(!shot)return;const n=`my-travels-${IM.d}${IM.y?'-'+IM.y:''}-${IM.z}.png`,f=new File([shot],n,{type:'image/png'});
   if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(e){if(e.name!=='AbortError')savefile(shot,n)}}else savefile(shot,n)};
