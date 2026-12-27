@@ -20,7 +20,7 @@ There is no account and nothing to install. It works on phones and computers.
 
 ## Make a poster of your travels
 
-Tap **Turn my stats into images** and choose from eight designs: Atlas, Passport, States, World map, Globe, Continents, Journey and Flags. Each comes in post, story and wide shapes, for all time or a single year.
+Tap **Turn my stats into images** and choose from ten designs: Atlas, World share, Flag wall, Passport, States, World map, Globe, Continents, Journey and Flags. Each comes in post, story and wide shapes, for all time or a single year.
 
 ## How to start
 

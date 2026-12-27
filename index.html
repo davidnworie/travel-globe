@@ -52,6 +52,7 @@ main{height:100%;display:grid;grid-template:minmax(0,47%) minmax(0,1fr)/minmax(0
 <style>
 #panel{overflow-y:auto;padding:18px max(18px,env(safe-area-inset-right,0px)) 28px max(18px,env(safe-area-inset-left,0px));overscroll-behavior:contain}
 #panel h1{font-size:32px;overflow-wrap:anywhere}
+#head{display:flex;align-items:center;justify-content:space-between;gap:14px}#ring{width:68px;height:68px;flex:none}#ring circle{fill:none;stroke:var(--line);stroke-width:7}#ring #arc{stroke:var(--hot)}#ring text{fill:var(--ink);font-weight:700;font-size:15px;text-anchor:middle}
 #stats{display:flex;gap:22px;margin:10px 0 16px}
 #stats .num{display:block;font-size:38px}
 #stats span:last-child{color:var(--soft);font-size:14px}
@@ -90,7 +91,7 @@ dialog img{display:block;max-width:100%;max-height:44vh;margin:0 auto 10px;borde
 </style>
 <section id="panel" aria-label="Your travels">
   <div id="sel" hidden></div>
-  <h1 id="title">My travel globe</h1>
+  <div id="head"><h1 id="title">My travel globe</h1><svg id="ring" viewBox="0 0 64 64" role="img"><circle cx="32" cy="32" r="27"/><circle id="arc" cx="32" cy="32" r="27" pathLength="100" transform="rotate(-90 32 32)"/><text x="32" y="37"></text></svg></div>
   <div id="stats"></div>
   <button id="make">Turn my stats into images</button>
   <div id="demo" hidden><span>This is an example journey</span><button id="mine">Start mine</button></div>
@@ -242,7 +243,8 @@ const color=cc=>CONT[C[cc].cont][1];
 function render(){
   D=derive();
   $('demo').hidden=!demo;
-  $('title').textContent=own()+'travel globe';setTimeout(lookup,400);if(S.sel?.cc&&REG[S.sel.cc])shapes(S.sel.cc);
+  $('title').textContent=own()+'travel globe';$('arc').setAttribute('stroke-dasharray',D.un/UN*100+' 100');$('ring').querySelector('text').textContent=pct(D.un/UN);$('ring').setAttribute('aria-label',pct(D.un/UN)+' of the world’s countries visited');
+  setTimeout(lookup,400);if(S.sel?.cc&&REG[S.sel.cc])shapes(S.sel.cc);
   $('stats').innerHTML=tally(D).map(([n,l])=>`<div><span class="num">${n}</span><span>${l}</span></div>`).join('');
   for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',b.dataset.t===S.tab);
   $('view').innerHTML=VIEWS[S.tab]();
@@ -431,7 +433,7 @@ $('flat').onclick=()=>{S.flat=!S.flat;LS.set('globe.flat',S.flat);V.k=1;fly=null
 let shot=null,job=0;
 const IM={d:'atlas',z:'post',y:''};
 const SIZES={post:['Post',1080,1350],story:['Story',1080,1920],wide:['Wide',1920,1080]};
-const KINDS={atlas:'Atlas',passport:'Passport',states:'States',world:'World map',globe:'Globe',conts:'Continents',journey:'Journey',flags:'Flags'};
+const KINDS={atlas:'Atlas',share:'World share',wall:'Flag wall',passport:'Passport',states:'States',world:'World map',globe:'Globe',conts:'Continents',journey:'Journey',flags:'Flags'};
 const INK='#faf7ee',MUTE='#a9c2cc',RED='#47dfbf';
 const BOX={EU:[14,54,20],AS:[92,30,41],AF:[18,2,37],NA:[-92,40,39],SA:[-60,-21,35],OC:[150,-22,33]};
 const plural=(n,a,b)=>n===1?a:b;
@@ -463,6 +465,19 @@ function draw(kind,size,year){
   const nums=B.nums(tally(G));
   // map area and text area; p is the map's share of the picture
   const split=p=>wide?[{x:0,y:0,w:w*.58,h},{x:w*.62,y:m,w:iw,h:h-m-foot-20}]:[{x:0,y:0,w,h:h*p},{x:m,y:h*p+30,w:iw,h:h*(1-p)-foot-50}];
+  if(kind==='share'){const [a,b]=split(size==='story'?.46:.44),v=G.un/UN,ring=290;a.x+=20;a.w-=40;a.y+=20;a.h-=20;world(x,a,G,1.6);
+    const lead={h:190,draw:y=>{const who=owner()?owner().split(' ')[0]+' has seen':'I’ve seen',t=[[who+' ',INK],[pct(v),RED],[year?' of the world':' of the',INK]],z=(l,p)=>{x.font=`400 ${p}px "Playfair Display",Georgia,serif`;return l.reduce((q,e)=>q+x.measureText(e[0]).width,0)};
+      const l1=t.slice(0,2),l2=[[year?'of the world in '+year:'of the world',INK]],p=Math.min(84,84*iw/Math.max(z(l1,84),z(l2,84)));[l1,l2].forEach((l,i)=>{let X=0;for(const [q,c] of l){txt(x,q,X,y+74+i*p*1.12,p,{serif:1,w:400,c});x.font=`400 ${p}px "Playfair Display",Georgia,serif`;X+=x.measureText(q).width}})}};
+    const dial={h:ring+20,draw:y=>{const R=ring/2-16,X=ring/2,Y=y+ring/2;x.lineCap='butt';x.lineWidth=30;x.beginPath();x.arc(X,Y,R,0,7);x.strokeStyle='#ffffff26';x.stroke();x.beginPath();x.arc(X,Y,R,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.max(v,.008));x.strokeStyle=RED;x.stroke();
+      txt(x,pct(v),X,Y+20,58,{w:700,a:'center',c:RED});const L=[[`${G.un} of ${UN}`,'countries'+extra(G)],[`${G.conts} of 7`,'continents'],[String(G.bc),G.bc===1?'place':'places']],tx=ring+56;L.forEach(([n,t],i)=>{txt(x,n,tx,y+52+i*96,50,{w:700,max:iw-tx});txt(x,t,tx,y+84+i*96,26,{c:MUTE,max:iw-tx})})}};
+    stack(x,b,[lead,B.gap(24),dial])}
+  if(kind==='wall'){x.fillStyle='#faf7ee';x.fillRect(0,0,w,h);const M=wide?56:60,W=w-2*M,nv='#092638',gr='#00806a',top=wide?120:172,gs=['AF','AS','EU','NA','SA','OC'].map(k=>[CONT[k][0],Object.values(C).filter(q=>q.cont===k&&q.un).sort((p,q)=>C[p.cc].n.localeCompare(C[q.cc].n))]);
+    txt(x,own()+(year?year+' ':'')+'flags',M,wide?82:112,wide?58:68,{serif:1,w:400,c:nv,max:W*.6});txt(x,`${G.un} of ${UN}, ${pct(G.un/UN)}`,w-M,wide?82:112,wide?36:38,{w:700,c:gr,a:'right',max:W*.38});
+    const sets=wide?[gs.slice(0,2),gs.slice(2,4),gs.slice(4)]:[gs],gapx=48,cw=(W-gapx*(sets.length-1))/sets.length,room=h-top-foot-10,hd=46;let cols=wide?6:9,cell,need;
+    do{cols++;cell=cw/cols;need=Math.max(...sets.map(S=>S.reduce((q,[,l])=>q+hd+Math.ceil(l.length/cols)*cell*.8+12,0)))}while(need>room&&cols<40);
+    const slack=Math.min(36,(room-need)/Math.max(...sets.map(S=>S.length)));sets.forEach((S,i)=>{let y=top;const X=M+i*(cw+gapx);for(const [n,l] of S){const got=l.filter(q=>G.st[q.cc]==='been').length;txt(x,n,X,y+26,25,{w:700,c:nv});txt(x,`${got} of ${l.length}`,X+cw,y+26,22,{a:'right',c:got?gr:'#4a6070'});y+=hd;
+      l.forEach((q,j)=>{x.globalAlpha=G.st[q.cc]==='been'?1:.17;txt(x,flag(q.cc),X+cell*(j%cols+.5),y+Math.floor(j/cols)*cell*.8+cell*.62,cell*.7,{a:'center',w:400,c:nv})});x.globalAlpha=1;y+=Math.ceil(l.length/cols)*cell*.8+12+slack}});
+    txt(x,(demo?'Example journey. ':'')+'Bright flags are countries visited',w/2,h-26,22,{a:'center',c:'#4a6070',w:500});return c}
   if(kind==='globe'){const [a,b]=split(.62);x.save();paint(x,a.w,a.h,{lon:V.lon,lat:V.lat,k:1},false,{u:2.2,plain:true,D:G});x.restore();stack(x,b,[B.title(name),nums])}
   if(kind==='world'){const [a,b]=split(size==="story"?.4:.46);a.x+=20;a.w-=40;a.y+=20;a.h-=20;world(x,a,G,wide?1.8:1.7);
     stack(x,b,[B.title(name),nums,B.gap(10),B.bar('The world’s countries',`${G.un} of ${UN}, ${pct(G.un/UN)}`,G.un/UN,RED),...facts(G,B)])}
